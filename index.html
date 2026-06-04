@@ -503,14 +503,7 @@
 </div>
 
 <div class="input-area">
-  <div class="api-warning" id="apiWarning">
-    ⚠️ Enter your free Groq API key below to activate the chatbot.
-    Get one free (no card needed) at <strong>console.groq.com</strong>
-  </div>
-  <div class="api-key-row" id="apiKeyRow">
-    <input type="password" id="apiKeyInput" placeholder="gsk_..." />
-    <button onclick="saveKey()">Save Key</button>
-  </div>
+
   <div class="input-row">
     <textarea id="userInput" rows="1" placeholder="Ask me anything..." disabled></textarea>
     <button class="clear-btn" onclick="clearChat()" title="Clear chat">🗑️</button>
@@ -548,10 +541,9 @@
 
   let currentMode = "study";
   let conversationHistory = [];
-  let apiKey = localStorage.getItem("mchat_groq_key") || "";
 
   // Init
-  if (apiKey) activateChat();
+  activateChat();
   renderChips(currentMode);
 
   function switchMode(btn) {
@@ -602,20 +594,9 @@
     sendMessage();
   }
 
-  function saveKey() {
-    const val = document.getElementById("apiKeyInput").value.trim();
-    if (!val.startsWith("gsk_")) {
-      alert("Please enter a valid Groq API key (starts with gsk_...)");
-      return;
-    }
-    apiKey = val;
-    localStorage.setItem("mchat_groq_key", apiKey);
-    activateChat();
-  }
+
 
   function activateChat() {
-    document.getElementById("apiWarning").style.display = "none";
-    document.getElementById("apiKeyRow").style.display = "none";
     document.getElementById("userInput").disabled = false;
     document.getElementById("sendBtn").disabled = false;
     document.getElementById("userInput").focus();
@@ -685,7 +666,7 @@
   async function sendMessage() {
     const input = document.getElementById("userInput");
     const text = input.value.trim();
-    if (!text || !apiKey) return;
+    if (!text) return;
 
     input.value = "";
     input.style.height = "auto";
@@ -697,34 +678,27 @@
     showTyping();
 
     try {
-      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      const response = await fetch("/api/chat", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${apiKey}`
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: "llama-3.3-70b-versatile",
-          max_tokens: 1024,
-          messages: [
-            { role: "system", content: MODES[currentMode].system },
-            ...conversationHistory
-          ]
+          system: MODES[currentMode].system,
+          messages: conversationHistory
         })
       });
 
       const data = await response.json();
       hideTyping();
 
-      if (data.error) throw new Error(data.error.message);
+      if (data.error) throw new Error(data.error);
 
-      const reply = data.choices[0].message.content;
+      const reply = data.reply;
       conversationHistory.push({ role: "assistant", content: reply });
       appendMessage("bot", reply);
 
     } catch (err) {
       hideTyping();
-      appendMessage("bot", `⚠️ Error: ${err.message}. Check your API key and try again.`);
+      appendMessage("bot", `⚠️ Error: ${err.message}. Please try again.`);
     }
 
     document.getElementById("sendBtn").disabled = false;
@@ -733,3 +707,4 @@
 </script>
 </body>
 </html>
+
